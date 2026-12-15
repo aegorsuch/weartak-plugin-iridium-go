@@ -12,6 +12,8 @@ variables:
 
 stages:
   - verify
+  - build
+  - publish
 
 verify:
   stage: verify
@@ -33,3 +35,73 @@ verify:
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     - if: '$CI_COMMIT_BRANCH && $CI_PIPELINE_SOURCE == "push"'
+
+publisher_tests:
+  stage: verify
+  image:
+    name: python:3.12-slim
+    entrypoint: [""]
+  script:
+    - python -m unittest discover -s ci/tests -v
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH && $CI_PIPELINE_SOURCE == "push"'
+
+release:
+  stage: build
+  image:
+    name: ${TAK_REGISTRY_HOST}/devsecops/gradle-build-launcher:17-${GRADLE_BUILD_LAUNCHER_TAG}
+    entrypoint: [""]
+  extends: .artifactory_service_create_token_no_depends_bash
+  before_script:
+    - !reference [.artifactory_service_create_token_no_depends_bash, before_script]
+    - export ARTIFACTORY_USER="$GITLAB_USER_EMAIL" ARTIFACTORY_PASSWORD="$CI_JOB_ARTIFACTORY_TOKEN"
+    - chmod +x gradlew
+    - |
+      for var in WEARTAK_RELEASE_KEYSTORE_B64 RELEASE_STORE_PASSWORD RELEASE_KEY_ALIAS RELEASE_KEY_PASSWORD; do
+        [ -n "$(printenv "$var")" ] || { echo "ERROR: Missing $var"; exit 1; }
+      done
+    - umask 077
+    - export WEARTAK_RELEASE_KEYSTORE_FILE="$CI_PROJECT_DIR/app/weartak.keystore"
+    - printf '%s' "$WEARTAK_RELEASE_KEYSTORE_B64" | base64 -d > "$WEARTAK_RELEASE_KEYSTORE_FILE"
+    - keytool -list -keystore "$WEARTAK_RELEASE_KEYSTORE_FILE" -storepass:env RELEASE_STORE_PASSWORD -alias "$RELEASE_KEY_ALIAS" >/dev/null
+  script:
+    - ./gradlew --no-daemon --console=plain :app:assembleRelease
+    - ./gradlew --no-daemon --console=plain :app:dependencies --configuration releaseRuntimeClasspath > ci-release-dependencies.txt
+    - |
+      set -eu
+      APK="app/build/outputs/apk/release/app-release.apk"
+      [ -f "$APK" ] || { echo "ERROR: Release APK missing"; exit 1; }
+      SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/opt/android-sdk-linux}}"
+      APKSIGNER="$(find "$SDK_ROOT/build-tools" -type f -name apksigner | sort -V | tail -1)"
+      [ -n "$APKSIGNER" ] && [ -x "$APKSIGNER" ] || { echo "ERROR: apksigner missing"; exit 1; }
+      "$APKSIGNER" verify "$APK"
+      ACTUAL="$("$APKSIGNER" verify --print-certs "$APK" | sed -n 's/.*certificate SHA-256 digest: //p' | head -1 | tr '[:upper:]' '[:lower:]')"
+      [ "$ACTUAL" = "1579b600cd84e619e76a91c2db6b031938c999bc2aad926b9a51ec2b166d348d" ] || { echo "ERROR: Unexpected signing certificate"; exit 1; }
+      sha256sum "$APK" > app/build/outputs/apk/release/verified-apk.sha256
+  after_script:
+    - rm -f "$CI_PROJECT_DIR/app/weartak.keystore"
+  artifacts:
+    when: on_success
+    expire_in: 30 days
+    paths:
+      - app/build/outputs/apk/release/app-release.apk
+      - app/build/outputs/apk/release/output-metadata.json
+      - app/build/outputs/apk/release/verified-apk.sha256
+      - ci-release-dependencies.txt
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true" && $CI_PIPELINE_SOURCE == "push"'
+
+publish_github:
+  stage: publish
+  image:
+    name: python:3.12-slim
+    entrypoint: [""]
+  dependencies:
+    - release
+  resource_group: iridium-go-github-release
+  interruptible: false
+  script:
+    - python ci/publish_release.py
+  rules:
+    - if: '$CI_SERVER_HOST == "git.tak.gov" && $CI_PROJECT_PATH == "weartak-plugins/weartak-plugin-iridium-go" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true" && $CI_PIPELINE_SOURCE == "push"'

@@ -10,3 +10,6 @@ local.properties
 signing.properties
 artifacts/
 .idea/
+__pycache__/
+*.py[cod]
+ci-release-dependencies.txt
