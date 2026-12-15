@@ -42,8 +42,9 @@ Use JDK 17 and Android SDK 34:
 ```
 
 Debug output is `app\build\outputs\apk\debug\app-debug.apk`. The debug key is
-not compatible with a production-signed WearTAK host. Release builds are
-disabled until integration and hardware validation are complete.
+not compatible with a production-signed WearTAK host. Local release builds
+are unsigned unless the WearTAK release signing environment is configured.
+Satellite functionality remains unimplemented and unverified.
 
 ## Developer Notes
 
@@ -89,11 +90,12 @@ https://git.tak.gov/weartak-plugins/weartak-plugin-sdk at commit
 permission are retained in `sdk\`.
 
 TAK.gov pushes branches and tags to GitHub using a repository-scoped deploy
-key, without overwriting divergent refs. The development CI definition runs
-tests and a debug build; it does not publish APKs. Release signing and catalog
-publishing are not configured. Do not publish debug artifacts or enable release
-publication before verifying API authorization, hardware behavior, signing
-identity, and catalog credentials.
+key, without overwriting divergent refs. CI tests each branch and merge request.
+Protected `main` builds use the inherited WearTAK signing key, verify the signer
+and publish a prototype APK to the GitHub mirror. The protected, masked
+`GITHUB_RELEASE_TOKEN` project variable needs GitHub Contents read/write access
+to the mirror. Catalog admission is not configured. Do not treat this prototype
+as an operational or emergency communications device.
 
 ## License
 

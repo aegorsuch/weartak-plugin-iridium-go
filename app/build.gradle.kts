@@ -11,8 +11,36 @@ android {
         applicationId = "com.weartak.plugin.iridiumgo"
         minSdk = 30
         targetSdk = 34
-        versionCode = 1
-        versionName = "0.1.0-dev"
+        val pipelineIid = System.getenv("CI_PIPELINE_IID")
+        if (pipelineIid == null) {
+            versionCode = 1
+            versionName = "0.1.0-dev"
+        } else {
+            val iid = pipelineIid.toIntOrNull()
+                ?: throw GradleException("CI_PIPELINE_IID must be a positive integer")
+            if (iid !in 1..9999) {
+                throw GradleException("CI_PIPELINE_IID must be between 1 and 9999")
+            }
+            val sha = System.getenv("CI_COMMIT_SHORT_SHA")
+            if (sha == null || !sha.matches(Regex("[0-9a-fA-F]{7,64}"))) {
+                throw GradleException("CI_COMMIT_SHORT_SHA must be a hexadecimal commit identifier")
+            }
+            versionCode = 10000 + iid
+            versionName = "0.1.0-dev-p$iid+$sha"
+        }
+    }
+    val releaseKeystore = System.getenv("WEARTAK_RELEASE_KEYSTORE_FILE")
+    if (!releaseKeystore.isNullOrBlank()) {
+        fun signingValue(name: String): String =
+            System.getenv(name)?.takeIf(String::isNotBlank)
+                ?: throw GradleException("Missing $name")
+        val releaseSigning = signingConfigs.create("wearTakRelease") {
+            storeFile = file(releaseKeystore)
+            storePassword = signingValue("RELEASE_STORE_PASSWORD")
+            keyAlias = signingValue("RELEASE_KEY_ALIAS")
+            keyPassword = signingValue("RELEASE_KEY_PASSWORD")
+        }
+        buildTypes.getByName("release").signingConfig = releaseSigning
     }
     buildFeatures { buildConfig = true }
     compileOptions {
@@ -30,12 +58,6 @@ android {
                 test.systemProperty("robolectric.dependency.repo.password", gradle.extra["takArtifactoryPassword"]!!)
             }
         }
-    }
-}
-
-tasks.configureEach {
-    if (name == "preReleaseBuild") {
-        doFirst { error("Release disabled: Iridium API and hardware validation are required") }
     }
 }
 
