@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">Iridium GO!</string>
+    <string name="status">Development only. Iridium API and device connection are not available. No satellite messaging, tracking, voice, or SOS.</string>
+    <string name="check_wifi">Check Wi-Fi</string>
+    <string name="wifi_none">No Wi-Fi network is connected.</string>
+    <string name="wifi_multiple">Multiple Wi-Fi networks detected; none selected.</string>
+    <string name="wifi_no_gateway">Wi-Fi is connected, but its IPv4 gateway is unavailable.</string>
+    <string name="wifi_gateway">Wi-Fi gateway: %1$s\nIridium device not verified.</string>
+</resources>
