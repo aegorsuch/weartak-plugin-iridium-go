@@ -1,0 +1,12 @@
+.gradle/
+**/build/
+local.properties
+*.jks
+*.keystore
+*.apk
+*.xapk
+*.pcap
+*.pcapng
+signing.properties
+artifacts/
+.idea/
