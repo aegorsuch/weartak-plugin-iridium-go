@@ -85,7 +85,12 @@ class IridiumPluginBinderTest {
         val info = context.packageManager.getServiceInfo(
             ComponentName(context, IridiumPluginService::class.java), PackageManager.GET_META_DATA,
         )
-        assertEquals(WearTakPluginContract.PERMISSION_BIND_PLUGIN, info.permission)
+        val expectedPermission = if (BuildConfig.DEBUG) {
+            "com.weartak.wearos.dev.permission.BIND_PLUGIN"
+        } else {
+            WearTakPluginContract.PERMISSION_BIND_PLUGIN
+        }
+        assertEquals(expectedPermission, info.permission)
         service.onDestroy()
     }
 }

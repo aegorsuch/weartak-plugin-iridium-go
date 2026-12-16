@@ -41,8 +41,12 @@ Use JDK 17 and Android SDK 34:
 .\gradlew.bat :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
 ```
 
-Debug output is `app\build\outputs\apk\debug\app-debug.apk`. The debug key is
-not compatible with a production-signed WearTAK host. Local release builds
+Debug output is `app\build\outputs\apk\debug\app-debug.apk`, with package
+`com.weartak.plugin.iridiumgo.dev` and the Dev host's binding permission.
+To bind the Dev host, set `WEARTAK_DEBUG_KEYSTORE_FILE`,
+`WEARTAK_DEBUG_STORE_PASSWORD`, `WEARTAK_DEBUG_KEY_ALIAS`, and
+`WEARTAK_DEBUG_KEY_PASSWORD` to the authorized host-matching Dev key values.
+The default debug key is not compatible with that host. Local release builds
 are unsigned unless the WearTAK release signing environment is configured.
 Satellite functionality remains unimplemented and unverified.
 

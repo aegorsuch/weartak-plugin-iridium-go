@@ -30,6 +30,22 @@ android {
         }
     }
     val releaseKeystore = System.getenv("WEARTAK_RELEASE_KEYSTORE_FILE")
+    val debugKeystore = System.getenv("WEARTAK_DEBUG_KEYSTORE_FILE")
+    buildTypes.getByName("debug") {
+        applicationIdSuffix = ".dev"
+    }
+    if (!debugKeystore.isNullOrBlank()) {
+        fun debugSigningValue(name: String): String =
+            System.getenv(name)?.takeIf(String::isNotBlank)
+                ?: throw GradleException("Missing $name")
+        val debugSigning = signingConfigs.create("wearTakDebug") {
+            storeFile = file(debugKeystore)
+            storePassword = debugSigningValue("WEARTAK_DEBUG_STORE_PASSWORD")
+            keyAlias = debugSigningValue("WEARTAK_DEBUG_KEY_ALIAS")
+            keyPassword = debugSigningValue("WEARTAK_DEBUG_KEY_PASSWORD")
+        }
+        buildTypes.getByName("debug").signingConfig = debugSigning
+    }
     if (!releaseKeystore.isNullOrBlank()) {
         fun signingValue(name: String): String =
             System.getenv(name)?.takeIf(String::isNotBlank)
